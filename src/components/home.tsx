@@ -9,17 +9,19 @@ import { supabaseBrowser } from "@/lib/supabase-browser";
 import { CoinCard, CoinCardSkeleton } from "./coin-card";
 import { ProofAnimation } from "./proof-animation";
 import { PairFilter, type PairFilterValue } from "./pair-filter";
+import { SealedStrip } from "./sealed";
 import { ButtonLink, Segmented } from "./ui";
 
 type Sort = "new" | "mcap" | "volume" | "holders";
 type Status = "all" | "graduated";
-type Kind = "all" | "standard" | "quantum" | "rewards";
+type Kind = "all" | "standard" | "quantum" | "rewards" | "encrypted";
 
 const KINDS: { value: Kind; label: string; hint: string }[] = [
   { value: "all", label: "All coins", hint: "Every pqc.market launch" },
   { value: "standard", label: "Standard", hint: "Post-quantum provenance, dev funds in a wallet" },
   { value: "quantum", label: "Quantum", hint: "Hash-based, dev funds locked in a quantum vault" },
   { value: "rewards", label: "Rewards", hint: "Half the creator fees go to holders who keep the coin in a quantum vault" },
+  { value: "encrypted", label: "Encrypted", hint: "Sealed with AES-256 for a minute before launch, then revealed and verifiable" },
 ];
 
 export function Home() {
@@ -133,6 +135,23 @@ function CoinsSection() {
     };
   }, [listUrl]);
 
+  /** Pulls newly live coins into the top of the list (after an encrypted launch reveals). */
+  const refreshTop = useCallback(() => {
+    fetch(listUrl(0))
+      .then((r) => r.json())
+      .then((j) => {
+        const items: LaunchItem[] = j.launches ?? [];
+        setLaunches((prev) => {
+          if (!prev) return items;
+          const known = new Set(prev.map((l) => l.mint));
+          const added = items.filter((l) => !known.has(l.mint));
+          if (added.length) setFresh((cur) => new Set([...cur, ...added.map((x) => x.mint)]));
+          return [...added, ...prev];
+        });
+      })
+      .catch(() => {});
+  }, [listUrl]);
+
   async function loadMore() {
     if (!launches || loadingMore) return;
     setLoadingMore(true);
@@ -184,6 +203,9 @@ function CoinsSection() {
           quote_mint: row.quote_mint ?? null,
           quote_symbol: row.quote_symbol ?? null,
           quote_image: row.quote_image ?? null,
+          reward_mode: row.reward_mode ?? null,
+          reward_share_bps: row.reward_share_bps ?? null,
+          sealed_commitment: row.sealed_commitment ?? null,
           created_at: row.created_at ?? new Date().toISOString(),
           launched_at: row.launched_at ?? new Date().toISOString(),
           twitter: row.twitter ?? null,
@@ -193,7 +215,7 @@ function CoinsSection() {
           anchored: false,
         };
         if (statusRef.current !== "all" || sortRef.current !== "new" || queryRef.current) return;
-        if ((kindRef.current === "quantum" && !item.dev_vault) || (kindRef.current === "standard" && item.dev_vault) || (kindRef.current === "rewards" && item.reward_mode !== "holders")) return;
+        if ((kindRef.current === "quantum" && !item.dev_vault) || (kindRef.current === "standard" && item.dev_vault) || (kindRef.current === "rewards" && item.reward_mode !== "holders") || (kindRef.current === "encrypted" && !item.sealed_commitment)) return;
         const p = pairRef.current;
         if ((p === "sol" && item.quote_mint) || (p === "token" && !item.quote_mint) || (p !== "all" && p !== "sol" && p !== "token" && item.quote_mint !== p)) return;
         setLaunches((prev) => (prev && !prev.some((l) => l.mint === item.mint) ? [item, ...prev] : prev));
@@ -253,7 +275,7 @@ function CoinsSection() {
   return (
     <section className="min-h-[110vh] pb-24">
       <div className="mb-5 flex items-end justify-between gap-4 border-b border-line">
-        <div role="tablist" aria-label="Coin type" className="-mb-px flex gap-6 sm:gap-8">
+        <div role="tablist" aria-label="Coin type" className="-mb-px flex min-w-0 gap-5 overflow-x-auto sm:gap-7 [scrollbar-width:none]">
           {KINDS.map((k) => (
             <button
               key={k.value}
@@ -262,7 +284,7 @@ function CoinsSection() {
               title={k.hint}
               onClick={() => setKind(k.value)}
               className={cn(
-                "cursor-pointer border-b-2 pb-3 font-serif text-[20px] font-bold leading-none transition-colors sm:text-[24px]",
+                "shrink-0 cursor-pointer whitespace-nowrap border-b-2 pb-3 font-serif text-[20px] font-bold leading-none transition-colors sm:text-[24px]",
                 kind === k.value ? "border-fg text-fg" : "border-transparent text-dim hover:text-muted",
               )}
             >
@@ -270,7 +292,7 @@ function CoinsSection() {
             </button>
           ))}
         </div>
-        <p className="hidden pb-3 text-right text-[12px] text-dim md:block">{KINDS.find((k) => k.value === kind)?.hint}</p>
+        <p className="hidden max-w-[220px] shrink pb-3 text-right text-[12px] leading-snug text-dim lg:block">{KINDS.find((k) => k.value === kind)?.hint}</p>
       </div>
       <div className="flex flex-col gap-4 pb-5 md:flex-row md:items-center md:justify-between">
         <div className="flex min-w-0 flex-1 items-center gap-3 md:max-w-md">
@@ -325,6 +347,8 @@ function CoinsSection() {
         </div>
       </div>
 
+      {kind === "encrypted" && <SealedStrip onReveal={refreshTop} />}
+
       {visible === null ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }, (_, i) => (
@@ -372,11 +396,12 @@ function CoinsSection() {
   );
 }
 
-function Empty({ filtered }: { filtered: "graduated" | "quantum" | "standard" | "rewards" | null }) {
+function Empty({ filtered }: { filtered: "graduated" | "quantum" | "standard" | "rewards" | "encrypted" | null }) {
   const copy = {
     graduated: ["Nothing graduated yet", "Coins graduate when their bonding curve fills and liquidity moves to PumpSwap."],
     quantum: ["No quantum coins yet", "Quantum launches put the dev buy straight into a vault only a hash-based signature can open."],
     standard: ["No standard coins yet", "Standard launches carry a post-quantum provenance signature with any of the eight schemes."],
+    encrypted: ["No encrypted coins yet", "Encrypted launches are sealed with AES-256 for a minute, then revealed: nobody sees the coin until it's live."],
     rewards: ["No rewards coins yet", "Launch with quantum holder rewards and half your coin's creator fees go to holders who keep it in a quantum vault."],
   } as const;
   const [title, body] = filtered ? copy[filtered] : ["No coins yet", "Be the first to launch a coin with a hash-based, post-quantum provenance signature."];

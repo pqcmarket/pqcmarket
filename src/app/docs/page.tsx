@@ -25,6 +25,7 @@ const TOC: TocItem[] = [
   { id: "vault", label: "Quantum vault" },
   { id: "pools", label: "Post-quantum pools" },
   { id: "holder-rewards", label: "Quantum holder rewards" },
+  { id: "encrypted", label: "Encrypted launches" },
   { id: "security", label: "Security analysis" },
   { id: "parameters", label: "Parameters" },
   { id: "verify-yourself", label: "Verify it yourself" },
@@ -397,6 +398,35 @@ payout(vault) = owed × weight / Σ weights</Formula>
               SOL into that vault, so only a hash-based signature can move them. Taking the smaller of the current and previous holding
               means a deposit starts earning from the payout after it lands. Each payout carries a memo naming the coin, so anyone can
               total what a coin&apos;s holders have received from the chain.
+            </P>
+          </Section>
+
+          <Section id="encrypted" title="Encrypted launches">
+            <P>
+              An encrypted launch is sealed for a minute before the coin exists. The creator&apos;s browser encrypts the coin&apos;s
+              details (mint address, name, ticker, description, image) with <B>AES-256-GCM</B> under a fresh random key and
+              publishes only the ciphertext and its SHA-256. The home page shows the sealed launch counting down; nobody, the server
+              included, can see what the coin is.
+            </P>
+            <Formula>c = AES-256-GCM(k, iv, details)
+commitment = SHA-256(iv ‖ c)        published while sealed
+k                                    published with the launch</Formula>
+            <P>
+              When the countdown ends, the creator signs the launch and the key goes with it. Before anything is pinned or any leaf
+              is burned, the server decrypts the ciphertext with that key and checks every field against the coin being launched;
+              one difference and the launch is refused. The ciphertext, key and commitment are stored with the coin, so its page can
+              decrypt them in your browser and show they open to exactly that coin.
+            </P>
+            <P>
+              <B>Cypherpunk-class cryptography.</B> Authenticated encryption plus a hash commitment is the commit-then-encrypt
+              pattern that Zcash&apos;s shielded notes are built on: a note is committed on-chain and its contents encrypted, readable
+              only with the key. Encrypted coins trade against <B>$CYPH</B> (Cypherpunk Technologies&apos; tokenized stock, via
+              Backpack Securities), <B>SOL</B> or <B>$ZEC</B> (Zcash); the pair is part of what gets sealed.
+            </P>
+            <P>
+              <B>Why AES-256.</B> Symmetric encryption only loses half its key length to Grover&apos;s quantum search, so a 256-bit key
+              keeps about 128 bits of security against a quantum computer, the same post-quantum margin as SHA-256. The coin itself
+              is public once it launches, like every coin on Solana: the seal hides what&apos;s coming, not what&apos;s live.
             </P>
           </Section>
 

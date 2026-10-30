@@ -20,7 +20,7 @@ export const SOL_PAIR: Pair = {
   mint: "So11111111111111111111111111111111111111112",
   symbol: "SOL",
   name: "Solana",
-  image: null,
+  image: "/brand/sol.png",
   decimals: 9,
   tokenProgram: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
   category: "sol",
@@ -28,7 +28,7 @@ export const SOL_PAIR: Pair = {
 };
 
 let listCache: Promise<Pair[]> | null = null;
-function loadPairs() {
+export function loadPairs() {
   listCache ??= fetch("/api/quotes")
     .then((r) => r.json())
     .then((j) => (j.quotes ?? []) as Pair[])
@@ -81,6 +81,46 @@ export function PairIcon({ pair, size = 28 }: { pair: Pick<Pair, "symbol" | "ima
  * Scrollable list of every pair pump.fun accepts: SOL, USDC, tokenized
  * stocks, majors and memecoins. Searchable by ticker, name or mint.
  */
+/** Encrypted launches: $CYPH, SOL or $ZEC, as three big choices. */
+export function EncryptedPairPicker({ value, onChange, disabled, mints }: { value: Pair; onChange: (p: Pair) => void; disabled?: boolean; mints: string[] }) {
+  const [pairs, setPairs] = useState<Pair[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void loadPairs().then((all) => {
+      if (cancelled) return;
+      setPairs(mints.map((m) => (m === SOL_PAIR.mint ? SOL_PAIR : all.find((p) => p.mint === m))).filter((p): p is Pair => Boolean(p)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mints]);
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {pairs.map((p) => {
+        const on = p.mint === value.mint;
+        return (
+          <button
+            key={p.mint}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(p)}
+            className={cn(
+              "flex cursor-pointer items-center gap-2.5 border px-3 py-2.5 text-left transition-colors disabled:cursor-default",
+              on ? "border-fg bg-surface-2" : "border-line bg-bg hover:border-line-strong",
+            )}
+          >
+            <PairIcon pair={p} size={26} />
+            <span className="min-w-0">
+              <span className="block truncate text-[13px] font-medium text-fg">{p.symbol}</span>
+              <span className="block truncate text-[10.5px] text-dim">{p.mint === SOL_PAIR.mint ? "Solana" : p.name.split(" - ")[0]}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function PairPicker({ value, onChange, disabled }: { value: Pair; onChange: (p: Pair) => void; disabled?: boolean }) {
   const [pairs, setPairs] = useState<Pair[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");

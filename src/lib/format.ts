@@ -70,12 +70,15 @@ const PINATA_HOST = (() => {
 /**
  * A small, square version of a coin image. Uploads are often multi-MB (BNKR's
  * is 3.4 MB) but shown at 56px; our Pinata gateway resizes on the fly, which
- * turns that into ~5 KB. Other hosts are returned unchanged.
+ * turns that into ~5 KB. Coins store public ipfs.io links (that's what goes
+ * on-chain), but we pinned them, so our pages read them through our gateway:
+ * fast, resized, and not rate-limited like ipfs.io. Other hosts are unchanged.
  */
 export function thumb<T extends string | null | undefined>(url: T, px: number): T {
   if (!url || !PINATA_HOST) return url;
   try {
-    const u = new URL(url);
+    let u = new URL(url);
+    if (u.hostname === "ipfs.io" && u.pathname.startsWith("/ipfs/")) u = new URL(`https://${PINATA_HOST}${u.pathname}`);
     if (u.hostname !== PINATA_HOST) return url;
     u.searchParams.set("img-width", String(px));
     u.searchParams.set("img-height", String(px));

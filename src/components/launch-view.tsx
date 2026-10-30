@@ -20,12 +20,14 @@ import { deriveMintKeypair } from "@/lib/pq/derive";
 import { launchDigest } from "@/lib/pq/messages";
 import { SCHEMES, SCHEME_IDS, schemeSign, type SchemeId } from "@/lib/pq/schemes";
 import { discoverVaults } from "@/lib/vault/app";
-import { PairIcon, PairPicker, SOL_PAIR, useSwapEstimate, type Pair } from "./pair-picker";
+import { EncryptedPairPicker, PairIcon, PairPicker, SOL_PAIR, loadPairs, useSwapEstimate, type Pair } from "./pair-picker";
 import { CoinCard } from "./coin-card";
 import { DigestGrid } from "./digest-grid";
 import { useIdentity } from "./identity";
 import { GatedButton } from "./unlock";
 import { BigToggle, Panel, Pill } from "./ui";
+import { SealedCountdown } from "./sealed";
+import { CYPH_MINT, ENCRYPTED_PAIRS, ZEC_MINT, seal as sealLaunch } from "@/lib/sealed";
 
 type VaultTarget = { index: number; address: string; pkHash: string };
 
@@ -72,6 +74,8 @@ function LaunchForm() {
   const [pair, setPair] = useState<Pair>(SOL_PAIR);
   const [scheme, setScheme] = useState<SchemeId>("wots");
   const [quantum, setQuantum] = useState(false);
+  const [encrypted, setEncrypted] = useState(false);
+  const [sealing, setSealing] = useState<{ commitment: string; revealAt: number } | null>(null);
   const [rewards, setRewards] = useState(false);
   const [vault, setVault] = useState<VaultTarget | null>(null);
   const [vaultError, setVaultError] = useState<string | null>(null);
@@ -113,9 +117,18 @@ function LaunchForm() {
     };
   }, [quantum, unlocked]);
 
-  function chooseMode(next: boolean) {
+  function chooseMode(mode: Mode) {
+    const next = mode === "quantum";
     setQuantum(next);
+    setEncrypted(mode === "encrypted");
     setError(null);
+    // Encrypted mode starts on $CYPH unless $ZEC was already picked.
+    if (mode === "encrypted" && pair.mint !== CYPH_MINT && pair.mint !== ZEC_MINT) {
+      void loadPairs().then((all) => {
+        const cyph = all.find((p) => p.mint === CYPH_MINT);
+        if (cyph) setPair(cyph);
+      });
+    }
     if (next) {
       // Hash-based end to end: the same WOTS family signs the coin and guards the vault.
       setScheme("wots");
@@ -136,7 +149,7 @@ function LaunchForm() {
     [mint, wallet, name, symbol, image, leaf, scheme],
   );
 
-  const running = steps.some((s) => s === "active");
+  const running = steps.some((s) => s === "active") || sealing !== null;
   const devBuyNum = Number(devBuy);
   const valid =
     name.trim().length > 0 &&
@@ -180,7 +193,32 @@ function LaunchForm() {
     setResult(null);
     setSteps(Array(STEP_COUNT).fill("idle"));
     let current = 0;
+    let reveal: { id: string; key: string } | null = null;
     try {
+      if (encrypted) {
+        // Encrypt the coin's details, publish only the ciphertext + its SHA-256, wait out the countdown.
+        const sealed = await sealLaunch({
+          v: 1,
+          mint,
+          wallet,
+          name: name.trim(),
+          symbol: symbol.trim(),
+          description: description.trim().slice(0, 500),
+          image,
+          twitter,
+          quote: tokenPair ? pair.mint : SOL_PAIR.mint,
+        });
+        const res = await fetch("/api/sealed", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ wallet, iv: sealed.iv, ciphertext: sealed.ciphertext, commitment: sealed.commitment }),
+        }).then((r) => r.json());
+        if (res.error) throw new Error(res.error);
+        const revealAt = Date.parse(res.revealAt);
+        setSealing({ commitment: sealed.commitment, revealAt });
+        await new Promise((r) => setTimeout(r, Math.max(0, revealAt - Date.now()) + 500));
+        reveal = { id: res.id, key: sealed.key };
+      }
       mark((current = 0), "active");
       let attestation: unknown;
       if (scheme === "wots") {
@@ -213,6 +251,7 @@ function LaunchForm() {
           ...(quantum && vault ? { vault: vault.address, vaultHash: vault.pkHash } : {}),
           ...(tokenPair ? { quoteMint: pair.mint } : {}),
           ...(rewards ? { rewards: true } : {}),
+          ...(reveal ? { sealed: reveal } : {}),
         }),
       }).then((r) => r.json());
       if (prep.error) throw new Error(prep.error);
@@ -240,6 +279,8 @@ function LaunchForm() {
       mark(current, "error");
       setError(err instanceof Error ? err.message : "Launch failed");
       if (scheme !== "wots") setMintNonce((n) => n + 1);
+    } finally {
+      setSealing(null);
     }
   }
 
@@ -274,7 +315,12 @@ function LaunchForm() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       <Panel className="p-6">
-        <ModeToggle quantum={quantum} onChange={chooseMode} disabled={running} />
+        <ModeToggle mode={quantum ? "quantum" : encrypted ? "encrypted" : "standard"} onChange={chooseMode} disabled={running} />
+        {sealing && (
+          <div className="mt-4">
+            <SealedCountdown commitment={sealing.commitment} revealAt={sealing.revealAt} />
+          </div>
+        )}
         <RewardsToggle on={rewards} onChange={setRewards} disabled={running} />
 
         <div className="mt-6 grid gap-5 border-t border-line pt-6 sm:grid-cols-[140px_1fr]">
@@ -429,9 +475,15 @@ function LaunchForm() {
               </span>
             </span>
           </div>
-          <PairPicker value={pair} onChange={setPair} disabled={running} />
+          {encrypted ? (
+            <EncryptedPairPicker value={pair} onChange={setPair} disabled={running} mints={ENCRYPTED_PAIRS} />
+          ) : (
+            <PairPicker value={pair} onChange={setPair} disabled={running} />
+          )}
           <p className="mt-2 text-[11.5px] text-dim">
-            {tokenPair
+            {encrypted
+              ? `Encrypted coins trade against $CYPH (Cypherpunk Technologies), SOL or $ZEC (Zcash). You pay in SOL; it's swapped for you.`
+              : tokenPair
               ? `Your coin trades against ${pair.symbol} on pump.fun. You still pay in SOL: it's swapped for you.`
               : "Your coin trades against SOL, the pump.fun default. Pick a stock or token to pair with it instead."}
           </p>
@@ -508,6 +560,7 @@ function LaunchForm() {
               quote_symbol: tokenPair ? pair.symbol : null,
               quote_image: tokenPair ? pair.image : null,
               reward_mode: rewards ? "holders" : null,
+              sealed_commitment: encrypted ? "sealed" : null,
               reward_share_bps: rewards ? 5000 : null,
             }}
             market={{ price: null, change24h: null, marketCap: null, volume24h: null, holders: null, curve: null, indexed: true }}
@@ -540,18 +593,21 @@ function LaunchForm() {
 }
 
 
-function ModeToggle({ quantum, onChange, disabled }: { quantum: boolean; onChange: (q: boolean) => void; disabled?: boolean }) {
+type Mode = "standard" | "quantum" | "encrypted";
+
+function ModeToggle({ mode, onChange, disabled }: { mode: Mode; onChange: (m: Mode) => void; disabled?: boolean }) {
   return (
     <div>
       <Label>Launch mode</Label>
       <BigToggle
         label="Launch mode"
-        value={quantum ? "quantum" : "standard"}
-        onChange={(v) => onChange(v === "quantum")}
+        value={mode}
+        onChange={onChange}
         disabled={disabled}
         options={[
-          { value: "standard", label: "Standard", sub: "PQ provenance · dev buy to your wallet" },
-          { value: "quantum", label: "Quantum", sub: "Hash-based only · dev buy into your vault" },
+          { value: "standard", label: "Standard", sub: "Dev buy to your wallet" },
+          { value: "quantum", label: "Quantum", sub: "Dev buy into your vault" },
+          { value: "encrypted", label: "Encrypted", sub: "Sealed 60s · $CYPH pair" },
         ]}
       />
     </div>

@@ -118,6 +118,45 @@ export function SceneBunkerMode() {
   );
 }
 
+/** Encrypted launches, in the "Bunker mode is live" composition. */
+export function SceneEncryptedMode() {
+  return (
+    <Frame w={1600} h={900} plain>
+      <Scene w={1600} h={900} scale={1.16} x={0.5} y={0} />
+      <Shade style={{ background: "linear-gradient(180deg, rgba(18,17,16,0.92) 0%, rgba(18,17,16,0.6) 22%, rgba(18,17,16,0) 45%, rgba(18,17,16,0) 72%, rgba(18,17,16,0.96) 100%)" }} />
+      <TopBar pad={96} right="status: sealed" />
+      <div style={{ position: "absolute", left: 0, right: 0, top: 150, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+        <Headline size={104}>
+          Nobody sees it <Accent>coming</Accent>.
+        </Headline>
+        <Body size={26} style={{ marginTop: 22, color: "#d8d2ca" }}>
+          Cypherpunk-class crypto: sealed like a Zcash shielded note, revealed in 60 seconds.
+        </Body>
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: 96,
+          right: 96,
+          bottom: 64,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          fontFamily: "'PQC Mono', monospace",
+          fontSize: 18,
+          borderTop: `1px solid ${LINE_STRONG}`,
+          paddingTop: 22,
+        }}
+      >
+        <Ok>aes-256-gcm encrypted</Ok>
+        <Ok>sha-256 committed</Ok>
+        <Ok>revealed in 60 seconds</Ok>
+        <Ok>paired with $cyph · sol · $zec</Ok>
+      </div>
+    </Frame>
+  );
+}
+
 /** Holder rewards launch, in the "Bunker mode is live" composition. */
 export function SceneHolderRewards() {
   return (

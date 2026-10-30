@@ -19,8 +19,9 @@ import { PoolsScene, PoolsTweet } from "./pools-graphics";
 import { RecapScene, RecapTweet } from "./recap-graphics";
 import { DocsScene, DocsTweet } from "./docs-graphics";
 import { BurnScene, BurnTweet } from "./burn-graphics";
+import { EncryptedScene, EncryptedTweet } from "./encrypted-graphics";
 import { PoolsLiveScene, PoolsLiveTweet } from "./pools-live-graphics";
-import { SceneAvatar, SceneBunkerMode, SceneHolderRewards, SceneHeader, SceneIntro, ScenePortrait, SceneProof, SceneSquare } from "./scene-graphics";
+import { SceneAvatar, SceneBunkerMode, SceneEncryptedMode, SceneHolderRewards, SceneHeader, SceneIntro, ScenePortrait, SceneProof, SceneSquare } from "./scene-graphics";
 
 /**
  * Brand graphics in the site's own visual language: serif headline with an
@@ -539,6 +540,9 @@ export function ProfilePicture() {
 export type Graphic = { id: string; title: string; note: string; w: number; h: number; group: string; Component: () => ReactNode };
 
 export const GRAPHICS: Graphic[] = [
+  { id: "encrypted-mode-bunker", title: "Encrypted launches · bunker", note: "New launch mode · artwork edition", w: 1600, h: 900, group: "Encrypted launches", Component: SceneEncryptedMode },
+  { id: "encrypted-launches", title: "Encrypted launches · explainer", note: "Sealed → revealed", w: 1600, h: 900, group: "Encrypted launches", Component: EncryptedTweet },
+  { id: "encrypted-launches-bunker", title: "Encrypted launches · sealed → revealed · bunker", note: "Artwork edition", w: 1600, h: 900, group: "Encrypted launches", Component: EncryptedScene },
   { id: "holder-rewards-bunker", title: "Quantum holder rewards · bunker", note: "Holder rewards launch · artwork edition", w: 1600, h: 900, group: "Holder rewards", Component: SceneHolderRewards },
   { id: "pools-live", title: "Post-quantum pools are live", note: "Pools launch · diagram", w: 1600, h: 900, group: "Post-quantum pools", Component: PoolsLiveTweet },
   { id: "pools-live-bunker", title: "Post-quantum pools are live · bunker", note: "Pools launch · artwork edition", w: 1600, h: 900, group: "Post-quantum pools", Component: PoolsLiveScene },

@@ -24,6 +24,8 @@ import { quoteSolTo, swapInstructions, type SwapQuote } from "@/lib/server/jupit
 import { checkPair, isSolQuote, resolvePumpPair, type QuoteToken } from "@/lib/server/quotes";
 import { lookupTableFor, lookupTablesEnabled, pairStaticKeys } from "@/lib/server/lookup";
 import { isGatewayUrl, pinMetadata } from "@/lib/server/pinata";
+import { markRevealed, revealSealed } from "@/lib/server/sealed";
+import { ENCRYPTED_PAIRS, SOL_MINT as SOL_QUOTE } from "@/lib/sealed";
 import {
   LAMPORTS_PER_SOL,
   connection,
@@ -103,6 +105,20 @@ export async function POST(request: Request) {
       } catch (err) {
         return bad(err instanceof Error ? err.message : `Can't swap SOL to ${pair.symbol} right now`, 502);
       }
+    }
+  }
+
+  // Encrypted launch: the revealed key must open exactly this coin. Checked
+  // before any leaf is burned or anything pinned, so a bad reveal costs nothing.
+  let sealed = null;
+  if (body.sealed != null) {
+    if (typeof body.sealed?.id !== "string" || typeof body.sealed?.key !== "string") return bad("Invalid sealed reveal");
+    const quote = typeof body.quoteMint === "string" ? body.quoteMint : SOL_QUOTE;
+    if (!ENCRYPTED_PAIRS.includes(quote)) return bad("Encrypted launches pair with $CYPH, SOL or $ZEC");
+    try {
+      sealed = await revealSealed(body.sealed.id, body.sealed.key, { mint, wallet, name, symbol, description, image, twitter: typeof body.twitter === "string" ? body.twitter : "", quote });
+    } catch (err) {
+      return bad(err instanceof Error ? err.message : "Could not reveal");
     }
   }
 
@@ -335,9 +351,11 @@ export async function POST(request: Request) {
     quote_image: pair?.image ?? null,
     reward_mode: rewards ? "holders" : null,
     reward_share_bps: rewards ? 5000 : null,
+    sealed,
     status: "pending",
   });
   if (error) return bad(error.message, 500);
+  if (sealed) await markRevealed(body.sealed.id, mint);
 
   // The last transaction is the launch (the mint keypair signs it); any before it is the swap.
   return Response.json({

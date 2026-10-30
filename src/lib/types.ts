@@ -19,6 +19,8 @@ export type LaunchItem = {
   /** Quantum holder rewards: 'holders' when a share of the creator fees goes to vault holders. */
   reward_mode?: string | null;
   reward_share_bps?: number | null;
+  /** Encrypted launches: the SHA-256 commitment published while the coin was sealed. */
+  sealed_commitment?: string | null;
   created_at: string;
   launched_at: string | null;
   twitter: string | null;

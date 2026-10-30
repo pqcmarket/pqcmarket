@@ -19,13 +19,21 @@ async function pin(url: string, body: BodyInit, headers: HeadersInit = {}) {
   return ((await res.json()) as { IpfsHash: string }).IpfsHash;
 }
 
-const gateway = (cid: string) => `https://${process.env.NEXT_PUBLIC_PINATA_GATEWAY}/ipfs/${cid}`;
+/**
+ * Links that go on-chain (metadata URI, metadata image) use the public IPFS
+ * gateway, like pump.fun's own coins. Every wallet, explorer and bot loads them,
+ * and through our dedicated Pinata gateway that traffic is billed to us (it was
+ * ~15M requests / 2.4 TB in launch week). Our own pages still show images
+ * through the dedicated gateway (see thumb() in lib/format.ts).
+ */
+const PUBLIC_IPFS = "https://ipfs.io/ipfs/";
+const publicUrl = (cid: string) => `${PUBLIC_IPFS}${cid}`;
 
 export async function pinImage(file: File) {
   const form = new FormData();
   form.append("file", file, file.name);
   form.append("pinataMetadata", JSON.stringify({ name: `pqc-img-${Date.now()}` }));
-  return gateway(await pin(PIN_FILE, form));
+  return publicUrl(await pin(PIN_FILE, form));
 }
 
 export async function pinMetadata(metadata: object, name: string) {
@@ -34,16 +42,17 @@ export async function pinMetadata(metadata: object, name: string) {
     JSON.stringify({ pinataContent: metadata, pinataMetadata: { name: `pqc-meta-${name}` } }),
     { "Content-Type": "application/json" },
   );
-  return gateway(cid);
+  return publicUrl(cid);
 }
 
+/** An image we pinned: the public link, or our gateway's (uploads made before the switch). */
 export function isGatewayUrl(url: string) {
-  return url.startsWith(`https://${process.env.NEXT_PUBLIC_PINATA_GATEWAY}/ipfs/`);
+  return url.startsWith(PUBLIC_IPFS) || url.startsWith(`https://${process.env.NEXT_PUBLIC_PINATA_GATEWAY}/ipfs/`);
 }
 
 /** public/logo.png pinned once; the gateway URL is cached for a month. */
 export async function pinnedLogo() {
-  return cached("pinata:logo-url", 30 * 24 * 3600_000, async () => {
+  return cached("pinata:logo-url:v2", 30 * 24 * 3600_000, async () => {
     const bytes = await readFile(join(process.cwd(), "public", "logo.png"));
     return pinImage(new File([bytes], "pqc-logo.png", { type: "image/png" }));
   });

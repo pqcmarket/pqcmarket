@@ -9,7 +9,7 @@ import { DigestGrid } from "./digest-grid";
 import { Skeleton } from "./ui";
 
 type CardLaunch = Pick<LaunchItem, "mint" | "name" | "symbol" | "image_url" | "leaf_index"> &
-  Partial<Pick<LaunchItem, "launched_at" | "message_hash" | "scheme" | "dev_vault" | "quote_symbol" | "quote_image" | "reward_mode" | "reward_share_bps">> & { digest?: Uint8Array };
+  Partial<Pick<LaunchItem, "launched_at" | "message_hash" | "scheme" | "dev_vault" | "quote_symbol" | "quote_image" | "reward_mode" | "reward_share_bps" | "sealed_commitment">> & { digest?: Uint8Array };
 
 export function CoinCard({
   launch,
@@ -37,6 +37,15 @@ export function CoinCard({
         <span className="absolute -top-2 right-5 z-10 flex items-center gap-1.5 bg-fg px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg">
           <span className="q-blink inline-block h-2 w-1 bg-bg" />
           QUANTUM
+        </span>
+      )}
+      {launch.sealed_commitment && !quantum && (
+        <span
+          className="absolute -top-2 right-5 z-10 flex items-center gap-1.5 px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg"
+          style={{ background: "#c9a8ff" }}
+          title="Encrypted launch: sealed with AES-256 before it went live, then revealed"
+        >
+          <Lock size={9} /> ENCRYPTED
         </span>
       )}
       {fresh && (

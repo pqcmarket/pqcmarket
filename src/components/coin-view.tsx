@@ -9,6 +9,8 @@ import { verifyLaunch, type LaunchVerification } from "@/lib/pq/verify-launch";
 import type { CurveState } from "@/lib/types";
 import { ago, cn, coinPath, num, pct, price, short, usd, keepKnown, thumb } from "@/lib/format";
 import { RewardsCard } from "./rewards-card";
+import { EncryptedProof } from "./sealed";
+import type { SealedRecord } from "@/lib/sealed";
 import { LaunchVerificationView } from "./verify-trace";
 import { Button, CopyText, Panel, Pill, Skeleton } from "./ui";
 
@@ -35,6 +37,7 @@ type Payload = {
     quote_symbol: string | null;
     quote_image: string | null;
     reward_mode?: string | null;
+    sealed?: SealedRecord | null;
     launched_at: string | null;
     tx_signature: string | null;
   };
@@ -177,6 +180,12 @@ export function CoinView({ mint, quantumRoute = false }: { mint: string; quantum
                     <Lock size={10} /> QUANTUM
                   </span>
                 )}
+                {launch.sealed && (
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-[0.12em] text-bg" style={{ background: "#c9a8ff" }}>
+                    <Lock size={10} /> ENCRYPTED
+                  </span>
+                )}
+                {launch.reward_mode === "holders" && <Pill tone="up">holder rewards</Pill>}
                 <Pill tone="up">{schemeTag}</Pill>
                 {identity.passphrase_hardened && <Pill>hardened</Pill>}
                 {identity.anchor_tx && <Pill>anchored root</Pill>}
@@ -261,6 +270,13 @@ export function CoinView({ mint, quantumRoute = false }: { mint: string; quantum
 
         <aside className="space-y-4">
           {launch.reward_mode === "holders" && <RewardsCard mint={launch.mint} symbol={launch.symbol} />}
+
+          {launch.sealed && (
+            <EncryptedProof
+              sealed={launch.sealed}
+              coin={{ mint: launch.mint, wallet: launch.creator, name: launch.name, symbol: launch.symbol, description: launch.description ?? "", image: launch.image_url, quote: launch.quote_mint ?? "So11111111111111111111111111111111111111112" }}
+            />
+          )}
 
           {quantum && (
             <Panel className="relative overflow-hidden border-line-strong p-5">
