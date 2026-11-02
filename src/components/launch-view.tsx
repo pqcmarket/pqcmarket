@@ -27,6 +27,7 @@ import { useIdentity } from "./identity";
 import { GatedButton } from "./unlock";
 import { BigToggle, Panel, Pill } from "./ui";
 import { SealedCountdown } from "./sealed";
+import { PLATES, WAR_SCHEMES } from "@/lib/war";
 import { CYPH_MINT, ENCRYPTED_PAIRS, ZEC_MINT, seal as sealLaunch } from "@/lib/sealed";
 
 type VaultTarget = { index: number; address: string; pkHash: string };
@@ -75,6 +76,8 @@ function LaunchForm() {
   const [scheme, setScheme] = useState<SchemeId>("wots");
   const [quantum, setQuantum] = useState(false);
   const [encrypted, setEncrypted] = useState(false);
+  const [war, setWar] = useState(false);
+  const [forging, setForging] = useState(false);
   const [sealing, setSealing] = useState<{ commitment: string; revealAt: number } | null>(null);
   const [rewards, setRewards] = useState(false);
   const [vault, setVault] = useState<VaultTarget | null>(null);
@@ -118,8 +121,9 @@ function LaunchForm() {
   }, [quantum, unlocked]);
 
   function chooseMode(mode: Mode) {
-    const next = mode === "quantum";
+    const next = mode === "quantum" || mode === "war";
     setQuantum(next);
+    setWar(mode === "war");
     setEncrypted(mode === "encrypted");
     setError(null);
     // Encrypted mode starts on $CYPH unless $ZEC was already picked.
@@ -149,7 +153,22 @@ function LaunchForm() {
     [mint, wallet, name, symbol, image, leaf, scheme],
   );
 
-  const running = steps.some((s) => s === "active") || sealing !== null;
+  const running = steps.some((s) => s === "active") || sealing !== null || forging;
+  const unarmored = WAR_SCHEMES.filter((ws) => !schemeKeys.some((k) => k.scheme === ws));
+  const warBlocked = war && unarmored.length > 0;
+
+  async function forgeArmor() {
+    setForging(true);
+    setError(null);
+    try {
+      for (const ws of unarmored) await ensureSchemeKey(ws);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not forge armor");
+    } finally {
+      setForging(false);
+    }
+  }
   const devBuyNum = Number(devBuy);
   const valid =
     name.trim().length > 0 &&
@@ -160,6 +179,7 @@ function LaunchForm() {
     devBuyNum >= 0 &&
     devBuyNum <= 50 &&
     (!quantum || (devBuyNum > 0 && Boolean(vault))) &&
+    !warBlocked &&
     !(pair.category !== "sol" && devBuyNum > 0 && !swap.estimate);
 
   async function onFile(file: File | undefined) {
@@ -233,6 +253,16 @@ function LaunchForm() {
         attestation = { signature: await schemeSign(scheme, digest, keys.secretKey) };
       }
 
+      let armor: { scheme: string; signature: string }[] | null = null;
+      if (war) {
+        armor = [];
+        for (const ws of WAR_SCHEMES) {
+          const keys = await ensureSchemeKey(ws);
+          const plateDigest = launchDigest({ mint, creator: wallet, name: name.trim(), symbol: symbol.trim(), image, scheme: ws });
+          armor.push({ scheme: ws, signature: await schemeSign(ws, plateDigest, keys.secretKey) });
+        }
+      }
+
       mark((current = 2), "active");
       const prep = await fetch("/api/launch/prepare", {
         method: "POST",
@@ -252,6 +282,7 @@ function LaunchForm() {
           ...(tokenPair ? { quoteMint: pair.mint } : {}),
           ...(rewards ? { rewards: true } : {}),
           ...(reveal ? { sealed: reveal } : {}),
+          ...(armor ? { war: true, armor } : {}),
         }),
       }).then((r) => r.json());
       if (prep.error) throw new Error(prep.error);
@@ -315,7 +346,8 @@ function LaunchForm() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       <Panel className="p-6">
-        <ModeToggle mode={quantum ? "quantum" : encrypted ? "encrypted" : "standard"} onChange={chooseMode} disabled={running} />
+        <ModeToggle mode={war ? "war" : quantum ? "quantum" : encrypted ? "encrypted" : "standard"} onChange={chooseMode} disabled={running} />
+        {war && <WarArmor unlocked={Boolean(unlocked)} missing={unarmored} forging={forging} onForge={() => void forgeArmor()} />}
         {sealing && (
           <div className="mt-4">
             <SealedCountdown commitment={sealing.commitment} revealAt={sealing.revealAt} />
@@ -561,6 +593,7 @@ function LaunchForm() {
               quote_image: tokenPair ? pair.image : null,
               reward_mode: rewards ? "holders" : null,
               sealed_commitment: encrypted ? "sealed" : null,
+              war: war ? "true" : null,
               reward_share_bps: rewards ? 5000 : null,
             }}
             market={{ price: null, change24h: null, marketCap: null, volume24h: null, holders: null, curve: null, indexed: true }}
@@ -593,7 +626,52 @@ function LaunchForm() {
 }
 
 
-type Mode = "standard" | "quantum" | "encrypted";
+/** War mode: the four plates, and what's still needed to wear them. */
+function WarArmor({ unlocked, missing, forging, onForge }: { unlocked: boolean; missing: readonly string[]; forging: boolean; onForge: () => void }) {
+  const ready = unlocked && missing.length === 0;
+  return (
+    <div className="mt-3 border border-down/40 bg-down/[0.04] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[11px] font-semibold tracking-[0.14em] text-down">WAR MODE · BUNKER-PROOF</span>
+        <span className="font-mono text-[11px] text-muted">{ready ? "armor 4/4 ready" : `armor ${4 - missing.length}/4`}</span>
+      </div>
+      <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+        Four independent post-quantum algorithms sign your coin, two hash-based and two lattice-based: forging it means breaking SHA-256
+        and lattices. The dev buy goes into your quantum vault.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        {PLATES.map((p) => {
+          const on = p.id === "wots" || !missing.includes(p.id);
+          return (
+            <div key={p.id} className={cn("border px-2.5 py-2", on ? "border-down/50 bg-bg" : "border-dashed border-line bg-bg/50")}>
+              <div className={cn("text-[12px] font-medium", on ? "text-fg" : "text-dim")}>{p.name}</div>
+              <div className="font-mono text-[10.5px] text-dim">{p.family}</div>
+            </div>
+          );
+        })}
+      </div>
+      {!unlocked ? (
+        <p className="mt-3 text-[12px] text-dim">Unlock your identity to arm a war coin.</p>
+      ) : missing.length > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[12px] text-muted">
+            Forge the missing plates once: each binds a key to your identity and uses one one-time leaf.
+          </span>
+          <button
+            type="button"
+            onClick={onForge}
+            disabled={forging}
+            className="cursor-pointer border border-down/60 px-3 py-1.5 font-mono text-[12px] text-down transition-colors hover:bg-down/10 disabled:cursor-default disabled:opacity-60"
+          >
+            {forging ? "forging…" : `Forge armor (${missing.length})`}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type Mode = "standard" | "quantum" | "encrypted" | "war";
 
 function ModeToggle({ mode, onChange, disabled }: { mode: Mode; onChange: (m: Mode) => void; disabled?: boolean }) {
   return (
@@ -605,9 +683,10 @@ function ModeToggle({ mode, onChange, disabled }: { mode: Mode; onChange: (m: Mo
         onChange={onChange}
         disabled={disabled}
         options={[
-          { value: "standard", label: "Standard", sub: "Dev buy to your wallet" },
-          { value: "quantum", label: "Quantum", sub: "Dev buy into your vault" },
-          { value: "encrypted", label: "Encrypted", sub: "Sealed 60s · $CYPH pair" },
+          { value: "standard", label: "Standard", sub: "Dev buy to wallet" },
+          { value: "quantum", label: "Quantum", sub: "Dev buy to vault" },
+          { value: "encrypted", label: "Encrypted", sub: "Sealed 60s" },
+          { value: "war", label: "War", sub: "4 algorithms" },
         ]}
       />
     </div>

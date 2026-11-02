@@ -20,6 +20,7 @@ import { RecapScene, RecapTweet } from "./recap-graphics";
 import { DocsScene, DocsTweet } from "./docs-graphics";
 import { BurnScene, BurnTweet } from "./burn-graphics";
 import { EncryptedScene, EncryptedTweet } from "./encrypted-graphics";
+import { SceneWarMode, WarScene, WarTweet } from "./war-graphics";
 import { PoolsLiveScene, PoolsLiveTweet } from "./pools-live-graphics";
 import { SceneAvatar, SceneBunkerMode, SceneEncryptedMode, SceneHolderRewards, SceneHeader, SceneIntro, ScenePortrait, SceneProof, SceneSquare } from "./scene-graphics";
 
@@ -540,6 +541,9 @@ export function ProfilePicture() {
 export type Graphic = { id: string; title: string; note: string; w: number; h: number; group: string; Component: () => ReactNode };
 
 export const GRAPHICS: Graphic[] = [
+  { id: "war-mode-bunker", title: "War mode · bunker", note: "New launch mode · artwork edition", w: 1600, h: 900, group: "War mode", Component: SceneWarMode },
+  { id: "war-mode", title: "War mode · explainer", note: "Four plates, one coin", w: 1600, h: 900, group: "War mode", Component: WarTweet },
+  { id: "war-mode-explainer-bunker", title: "War mode · explainer · bunker", note: "Artwork edition", w: 1600, h: 900, group: "War mode", Component: WarScene },
   { id: "encrypted-mode-bunker", title: "Encrypted launches · bunker", note: "New launch mode · artwork edition", w: 1600, h: 900, group: "Encrypted launches", Component: SceneEncryptedMode },
   { id: "encrypted-launches", title: "Encrypted launches · explainer", note: "Sealed → revealed", w: 1600, h: 900, group: "Encrypted launches", Component: EncryptedTweet },
   { id: "encrypted-launches-bunker", title: "Encrypted launches · sealed → revealed · bunker", note: "Artwork edition", w: 1600, h: 900, group: "Encrypted launches", Component: EncryptedScene },

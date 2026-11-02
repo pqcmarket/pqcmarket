@@ -21,6 +21,8 @@ export type LaunchItem = {
   reward_share_bps?: number | null;
   /** Encrypted launches: the SHA-256 commitment published while the coin was sealed. */
   sealed_commitment?: string | null;
+  /** War mode: armored by four post-quantum algorithms ("true" from the attestation). */
+  war?: string | boolean | null;
   created_at: string;
   launched_at: string | null;
   twitter: string | null;

@@ -10,6 +10,7 @@ import type { CurveState } from "@/lib/types";
 import { ago, cn, coinPath, num, pct, price, short, usd, keepKnown, thumb } from "@/lib/format";
 import { RewardsCard } from "./rewards-card";
 import { EncryptedProof } from "./sealed";
+import { ArmorPanel, isWarLaunch } from "./war-armor";
 import type { SealedRecord } from "@/lib/sealed";
 import { LaunchVerificationView } from "./verify-trace";
 import { Button, CopyText, Panel, Pill, Skeleton } from "./ui";
@@ -180,6 +181,11 @@ export function CoinView({ mint, quantumRoute = false }: { mint: string; quantum
                     <Lock size={10} /> QUANTUM
                   </span>
                 )}
+                {isWarLaunch(launch.attestation) && (
+                  <span className="inline-flex items-center gap-1.5 bg-down px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-[0.12em] text-bg">
+                    WAR · 4/4
+                  </span>
+                )}
                 {launch.sealed && (
                   <span className="inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-[0.12em] text-bg" style={{ background: "#c9a8ff" }}>
                     <Lock size={10} /> ENCRYPTED
@@ -269,6 +275,8 @@ export function CoinView({ mint, quantumRoute = false }: { mint: string; quantum
         </div>
 
         <aside className="space-y-4">
+          {isWarLaunch(launch.attestation) && <ArmorPanel launch={launch} identity={identity} />}
+
           {launch.reward_mode === "holders" && <RewardsCard mint={launch.mint} symbol={launch.symbol} />}
 
           {launch.sealed && (

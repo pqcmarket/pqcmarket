@@ -26,6 +26,7 @@ const TOC: TocItem[] = [
   { id: "pools", label: "Post-quantum pools" },
   { id: "holder-rewards", label: "Quantum holder rewards" },
   { id: "encrypted", label: "Encrypted launches" },
+  { id: "war", label: "War mode" },
   { id: "security", label: "Security analysis" },
   { id: "parameters", label: "Parameters" },
   { id: "verify-yourself", label: "Verify it yourself" },
@@ -427,6 +428,28 @@ k                                    published with the launch</Formula>
               <B>Why AES-256.</B> Symmetric encryption only loses half its key length to Grover&apos;s quantum search, so a 256-bit key
               keeps about 128 bits of security against a quantum computer, the same post-quantum margin as SHA-256. The coin itself
               is public once it launches, like every coin on Solana: the seal hides what&apos;s coming, not what&apos;s live.
+            </P>
+          </Section>
+
+          <Section id="war" title="War mode">
+            <P>
+              War mode launches <B>bunker-proof coins</B>: the coin&apos;s identity is signed by four independent post-quantum
+              algorithms from two different families of hard problems, so forging its provenance means breaking hash functions{" "}
+              <B>and</B> lattices.
+            </P>
+            <Formula>WOTS + Merkle   hash-based, one-time     (burns a leaf, as every launch)
+SLH-DSA-128s    hash-based, stateless    FIPS 205
+ML-DSA-65       lattice, Module-LWE      FIPS 204
+Falcon-512      lattice, NTRU            FIPS 206 (draft)</Formula>
+            <P>
+              Each of the three armor plates signs the coin&apos;s scheme-specific launch digest with a key certified by the
+              creator&apos;s WOTS root, the same chain as a single-scheme launch. The server checks all four, and every certificate,
+              before any leaf is burned; the coin page re-checks them in your browser. The coin&apos;s metadata pins each plate&apos;s
+              SHA-256, and the full signatures are kept with the launch.
+            </P>
+            <P>
+              The dev buy goes into the creator&apos;s quantum vault, as in a Quantum launch. Arming an identity binds the three extra
+              keys once, using one one-time leaf each.
             </P>
           </Section>
 

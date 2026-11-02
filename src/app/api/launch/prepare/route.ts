@@ -26,6 +26,8 @@ import { lookupTableFor, lookupTablesEnabled, pairStaticKeys } from "@/lib/serve
 import { isGatewayUrl, pinMetadata } from "@/lib/server/pinata";
 import { markRevealed, revealSealed } from "@/lib/server/sealed";
 import { ENCRYPTED_PAIRS, SOL_MINT as SOL_QUOTE } from "@/lib/sealed";
+import { WAR_SCHEMES, type ArmorPlate } from "@/lib/war";
+import { sha256 as sha256Hash } from "@noble/hashes/sha2.js";
 import {
   LAMPORTS_PER_SOL,
   connection,
@@ -132,6 +134,35 @@ export async function POST(request: Request) {
   const { data: existing } = await db.from("pqc_launches").select("mint").eq("mint", mint).maybeSingle();
   if (existing) return bad("Mint already used", 409);
 
+  // War mode: every bunker defense on, plus three more algorithms signing the coin.
+  // All checked here, before the one-time leaf is burned or anything is pinned.
+  const war = body.war === true;
+  let armor: ArmorPlate[] = [];
+  if (war) {
+    if (scheme !== "wots") return bad("War coins are attested with WOTS first");
+    if (!devVault) return bad("War coins put the dev buy in your quantum vault");
+    const given = Array.isArray(body.armor) ? (body.armor as { scheme?: unknown; signature?: unknown }[]) : [];
+    const { data: keys } = await db
+      .from("pqc_scheme_keys")
+      .select("scheme, public_key, binding")
+      .eq("identity_id", identity.id)
+      .in("scheme", [...WAR_SCHEMES]);
+    for (const ws of WAR_SCHEMES) {
+      const info = SCHEMES[ws];
+      const plate = given.find((p) => p?.scheme === ws);
+      if (!plate || !isHexUpTo(plate.signature, info.sigBytes + 64)) return bad(`Missing ${info.name} armor signature`);
+      const key = (keys ?? []).find((k) => k.scheme === ws) as { public_key: string; binding: PqSignature } | undefined;
+      if (!key) return bad(`Forge your armor first: bind your ${info.name} key`, 403);
+      // Root → binding → scheme key → this coin, for every plate.
+      if (!verify(bindingDigest({ scheme: ws, publicKey: key.public_key, pqAddress: identity.pq_address }), key.binding, publicKeyOf(identity)).valid) {
+        return bad(`Stored ${info.name} binding is invalid`, 500);
+      }
+      const plateDigest = launchDigest({ mint, creator: wallet, name, symbol, image, scheme: ws });
+      if (!(await schemeVerify(ws, plateDigest, plate.signature as string, key.public_key))) return bad(`${info.name} armor signature does not verify`);
+      armor.push({ scheme: ws, signature: plate.signature as string, publicKey: key.public_key, binding: key.binding });
+    }
+  }
+
   // Two attestation shapes: a WOTS one-time signature (burns a leaf), or a
   // many-time NIST scheme signature whose key the WOTS root has certified.
   let digest: Uint8Array;
@@ -190,6 +221,9 @@ export async function POST(request: Request) {
       height: identity.height,
       messageHash,
       signature: stored,
+      ...(war && {
+        armor: armor.map((p) => ({ schemeId: p.scheme, scheme: `${SCHEMES[p.scheme].name} (${SCHEMES[p.scheme].standard})`, signatureSha256: bytesToHex(sha256Hash(hexToBytes(p.signature))) })),
+      }),
       verify: page,
     },
   };
@@ -343,7 +377,7 @@ export async function POST(request: Request) {
     leaf_index: leafIndex,
     scheme,
     message_hash: messageHash,
-    attestation: stored,
+    attestation: war ? { ...stored, war: true, armor } : stored,
     dev_buy_sol: devBuySol,
     dev_vault: devVault?.toBase58() ?? null,
     quote_mint: pair?.mint ?? null,

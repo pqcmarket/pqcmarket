@@ -9,7 +9,7 @@ import { DigestGrid } from "./digest-grid";
 import { Skeleton } from "./ui";
 
 type CardLaunch = Pick<LaunchItem, "mint" | "name" | "symbol" | "image_url" | "leaf_index"> &
-  Partial<Pick<LaunchItem, "launched_at" | "message_hash" | "scheme" | "dev_vault" | "quote_symbol" | "quote_image" | "reward_mode" | "reward_share_bps" | "sealed_commitment">> & { digest?: Uint8Array };
+  Partial<Pick<LaunchItem, "launched_at" | "message_hash" | "scheme" | "dev_vault" | "quote_symbol" | "quote_image" | "reward_mode" | "reward_share_bps" | "sealed_commitment" | "war">> & { digest?: Uint8Array };
 
 export function CoinCard({
   launch,
@@ -29,14 +29,25 @@ export function CoinCard({
   const progress = market?.curve?.progress ?? 0;
   const graduated = market?.curve?.complete;
   const quantum = Boolean(launch.dev_vault);
+  // War coins are quantum coins wearing four-algorithm armor.
+  const war = launch.war === true || launch.war === "true";
 
   const body = (
     <>
       {quantum && <QuantumFrame />}
-      {quantum && (
+      {quantum && !war && (
         <span className="absolute -top-2 right-5 z-10 flex items-center gap-1.5 bg-fg px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg">
           <span className="q-blink inline-block h-2 w-1 bg-bg" />
           QUANTUM
+        </span>
+      )}
+      {war && (
+        <span
+          className="absolute -top-2 right-5 z-10 flex items-center gap-1.5 bg-down px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg"
+          title="War mode: signed by four post-quantum algorithms (two hash-based, two lattice), dev funds in a quantum vault"
+        >
+          <span className="q-blink inline-block h-2 w-1 bg-bg" />
+          WAR · 4/4
         </span>
       )}
       {launch.sealed_commitment && !quantum && (
@@ -94,7 +105,18 @@ export function CoinCard({
           <span aria-hidden className="q-scan pointer-events-none absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-transparent via-white/[0.09] to-transparent" />
         )}
         <div className="mb-1.5 flex justify-between font-mono text-[10px] text-dim">
-          <span>{quantum ? "hash-based attestation" : "attestation digest"}</span>
+          {war ? (
+            <span className="flex items-center gap-1.5">
+              armored · 4 algorithms
+              <span className="flex gap-0.5">
+                {[0, 1, 2, 3].map((i) => (
+                  <span key={i} className={cn("inline-block h-2 w-1.5", i < 2 ? "bg-fg" : "bg-down")} />
+                ))}
+              </span>
+            </span>
+          ) : (
+            <span>{quantum ? "hash-based attestation" : "attestation digest"}</span>
+          )}
           {quantum ? (
             <span
               className="flex items-center gap-1 text-muted"
