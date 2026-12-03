@@ -22,6 +22,8 @@ import { BurnScene, BurnTweet } from "./burn-graphics";
 import { EncryptedScene, EncryptedTweet } from "./encrypted-graphics";
 import { SceneWarMode, WarScene, WarTweet } from "./war-graphics";
 import { PoolsLiveScene, PoolsLiveTweet } from "./pools-live-graphics";
+import { ManifestoScene, ManifestoTweet } from "./manifesto-graphics";
+import { UpdateScene, UpdateTweet } from "./update-graphics";
 import { SceneAvatar, SceneBunkerMode, SceneEncryptedMode, SceneHolderRewards, SceneHeader, SceneIntro, ScenePortrait, SceneProof, SceneSquare } from "./scene-graphics";
 
 /**
@@ -541,6 +543,10 @@ export function ProfilePicture() {
 export type Graphic = { id: string; title: string; note: string; w: number; h: number; group: string; Component: () => ReactNode };
 
 export const GRAPHICS: Graphic[] = [
+  { id: "platform-update-bunker", title: "Platform update · bunker", note: "Launch modes · all eight schemes · artwork edition", w: 1600, h: 900, group: "Platform update", Component: UpdateScene },
+  { id: "platform-update", title: "Platform update", note: "Launch modes · all eight schemes", w: 1600, h: 900, group: "Platform update", Component: UpdateTweet },
+  { id: "quantum-threat-bunker", title: "The quantum threat · bunker", note: "Q-day scan · artwork edition", w: 1600, h: 900, group: "The quantum threat", Component: ManifestoScene },
+  { id: "quantum-threat", title: "The quantum threat", note: "Q-day scan", w: 1600, h: 900, group: "The quantum threat", Component: ManifestoTweet },
   { id: "war-mode-bunker", title: "War mode · bunker", note: "New launch mode · artwork edition", w: 1600, h: 900, group: "War mode", Component: SceneWarMode },
   { id: "war-mode", title: "War mode · explainer", note: "Four plates, one coin", w: 1600, h: 900, group: "War mode", Component: WarTweet },
   { id: "war-mode-explainer-bunker", title: "War mode · explainer · bunker", note: "Artwork edition", w: 1600, h: 900, group: "War mode", Component: WarScene },

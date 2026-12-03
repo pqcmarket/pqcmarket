@@ -35,29 +35,43 @@ export function CoinCard({
   const body = (
     <>
       {quantum && <QuantumFrame />}
-      {quantum && !war && (
-        <span className="absolute -top-2 right-5 z-10 flex items-center gap-1.5 bg-fg px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg">
-          <span className="q-blink inline-block h-2 w-1 bg-bg" />
-          QUANTUM
-        </span>
-      )}
-      {war && (
-        <span
-          className="absolute -top-2 right-5 z-10 flex items-center gap-1.5 bg-down px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg"
-          title="War mode: signed by four post-quantum algorithms (two hash-based, two lattice), dev funds in a quantum vault"
-        >
-          <span className="q-blink inline-block h-2 w-1 bg-bg" />
-          WAR · 4/4
-        </span>
-      )}
-      {launch.sealed_commitment && !quantum && (
-        <span
-          className="absolute -top-2 right-5 z-10 flex items-center gap-1.5 px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg"
-          style={{ background: "#c9a8ff" }}
-          title="Encrypted launch: sealed with AES-256 before it went live, then revealed"
-        >
-          <Lock size={9} /> ENCRYPTED
-        </span>
+      {(quantum || war || launch.sealed_commitment || launch.reward_mode === "holders") && (
+        <div className="absolute -top-2 right-5 z-10 flex gap-1">
+          {quantum && (
+            <span
+              className="flex items-center gap-1.5 bg-fg px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg"
+              title="Quantum launch: dev funds locked in a quantum vault only a hash-based signature can open"
+            >
+              <span className="q-blink inline-block h-2 w-1 bg-bg" />
+              QUANTUM
+            </span>
+          )}
+          {war && (
+            <span
+              className="bg-down px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg"
+              title="War mode: signed by four post-quantum algorithms (two hash-based, two lattice)"
+            >
+              WAR · 4/4
+            </span>
+          )}
+          {launch.sealed_commitment && (
+            <span
+              className="flex items-center gap-1 px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg"
+              style={{ background: "#c9a8ff" }}
+              title="Encrypted launch: sealed with AES-256 before it went live, then revealed"
+            >
+              <Lock size={9} /> ENCRYPTED
+            </span>
+          )}
+          {launch.reward_mode === "holders" && (
+            <span
+              className="bg-up px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg"
+              title="Holder rewards: a share of this coin's creator fees goes to holders who keep it in a quantum vault"
+            >
+              REWARDS
+            </span>
+          )}
+        </div>
       )}
       {fresh && (
         <span className="absolute -top-2.5 left-4 border border-up/60 bg-bg px-1.5 font-mono text-[10px] text-up">just launched</span>

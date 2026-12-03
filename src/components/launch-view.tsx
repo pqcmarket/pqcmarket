@@ -8,6 +8,7 @@ import { Keypair, VersionedTransaction } from "@solana/web3.js";
 import {
   ArrowRight,
   Check,
+  ChevronDown,
   Lock,
   Circle,
   ImagePlus,
@@ -25,7 +26,7 @@ import { CoinCard } from "./coin-card";
 import { DigestGrid } from "./digest-grid";
 import { useIdentity } from "./identity";
 import { GatedButton } from "./unlock";
-import { BigToggle, Panel, Pill } from "./ui";
+import { Panel, Pill } from "./ui";
 import { SealedCountdown } from "./sealed";
 import { PLATES, WAR_SCHEMES } from "@/lib/war";
 import { CYPH_MINT, ENCRYPTED_PAIRS, ZEC_MINT, seal as sealLaunch } from "@/lib/sealed";
@@ -61,8 +62,7 @@ export function LaunchView() {
       <div className="mb-8">
         <h1 className="font-serif text-[28px] font-bold tracking-tight">Launch a Post-Quantum Coin</h1>
         <p className="mt-2 max-w-2xl text-[13.5px] leading-relaxed text-muted">
-          Your coin goes live on the pump.fun bonding curve. Its mint address is derived from one of your one-time keys, and
-          that key signs the coin&apos;s identity: a provenance proof that verifies with SHA-256 alone.
+          Goes live on pump.fun, signed with a post-quantum key anyone can verify.
         </p>
       </div>
       <LaunchForm />
@@ -80,6 +80,7 @@ function LaunchForm() {
   const [forging, setForging] = useState(false);
   const [sealing, setSealing] = useState<{ commitment: string; revealAt: number } | null>(null);
   const [rewards, setRewards] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const [vault, setVault] = useState<VaultTarget | null>(null);
   const [vaultError, setVaultError] = useState<string | null>(null);
   const [mintNonce, setMintNonce] = useState(0);
@@ -347,13 +348,11 @@ function LaunchForm() {
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       <Panel className="p-6">
         <ModeToggle mode={war ? "war" : quantum ? "quantum" : encrypted ? "encrypted" : "standard"} onChange={chooseMode} disabled={running} />
-        {war && <WarArmor unlocked={Boolean(unlocked)} missing={unarmored} forging={forging} onForge={() => void forgeArmor()} />}
         {sealing && (
           <div className="mt-4">
             <SealedCountdown commitment={sealing.commitment} revealAt={sealing.revealAt} />
           </div>
         )}
-        <RewardsToggle on={rewards} onChange={setRewards} disabled={running} />
 
         <div className="mt-6 grid gap-5 border-t border-line pt-6 sm:grid-cols-[140px_1fr]">
           <div>
@@ -423,78 +422,9 @@ function LaunchForm() {
           </div>
         </div>
 
-        <div className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
-          <div>
-            <Label>X / Twitter (optional)</Label>
-            <Input value={twitter} onChange={setTwitter} placeholder="https://x.com/…" />
-          </div>
-          <div>
-            <Label>Website</Label>
-            <div
-              title="Every coin links to its pqc.market page, so the attestation is one click from any explorer."
-              className="flex h-10 items-center gap-2 overflow-hidden rounded-xl border border-line bg-surface-2 px-3 font-mono text-[12px] text-muted"
-            >
-              <Lock size={12} className="shrink-0 text-dim" />
-              <span className="truncate">pqc.market/coin/{quantum ? "q/" : ""}{mint ? short(mint, 6, 6) : "<mint>"}</span>
-            </div>
-          </div>
-        </div>
-
         <div className="mt-6 border-t border-line pt-5">
-          <Label>Signature scheme</Label>
-          {quantum ? (
-            <div className="flex items-start gap-3 border border-line bg-bg px-3 py-3">
-              <Lock size={14} className="mt-0.5 shrink-0 text-muted" />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[13px] font-medium text-fg">WOTS + Merkle</span>
-                  <span className="font-mono text-[10.5px] text-dim">hash-based · SHA-256 only</span>
-                </div>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
-                  Locked for quantum launches: the coin is signed by the same hash-based family that guards your vault. No lattices,
-                  no curves, one assumption.
-                </p>
-              </div>
-            </div>
-          ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {SCHEME_IDS.map((id) => {
-              const s = SCHEMES[id];
-              const on = scheme === id;
-              const isBound = id !== "wots" && schemeKeys.some((k) => k.scheme === id);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  disabled={running}
-                  onClick={() => setScheme(id)}
-                  className={cn(
-                    "cursor-pointer border px-3 py-2.5 text-left transition-colors",
-                    on ? "border-up/70 bg-up/[0.06]" : "border-line bg-bg hover:border-line-strong",
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-medium text-fg">{s.name}</span>
-                    <span className="font-mono text-[10.5px] text-dim">{s.standard}</span>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[11px]">
-                    <span className="text-muted">
-                      {s.aka} · {s.family}
-                    </span>
-                    <span className="text-dim">{s.sigBytes.toLocaleString()} B</span>
-                  </div>
-                  {id === "wots" ? (
-                    <div className="mt-1 font-mono text-[10.5px] text-dim">burns one leaf per launch</div>
-                  ) : (
-                    <div className={cn("mt-1 font-mono text-[10.5px]", isBound ? "text-up" : "text-dim")}>
-                      {isBound ? "key certified by your root" : "first use certifies the key (one leaf)"}
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          )}
+          <Label>X / Twitter (optional)</Label>
+          <Input value={twitter} onChange={setTwitter} placeholder="https://x.com/…" />
         </div>
 
         <div className="mt-6 border-t border-line pt-5">
@@ -550,7 +480,87 @@ function LaunchForm() {
         </div>
 
         <div className="mt-6 border-t border-line pt-5">
-          <ol className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setAdvanced((a) => !a)}
+            aria-expanded={advanced}
+            className="group flex w-full cursor-pointer items-center justify-between gap-3 text-left"
+          >
+            <span className="text-[12px] font-medium text-muted transition-colors group-hover:text-fg">Advanced options</span>
+            <span className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-dim transition-colors group-hover:text-muted">
+              <span className="truncate">
+                {SCHEMES[scheme].name}
+                {rewards ? " · holder rewards" : ""}
+              </span>
+              <ChevronDown size={14} className={cn("shrink-0 transition-transform", advanced && "rotate-180")} />
+            </span>
+          </button>
+          {advanced && (
+            <div className="mt-4 space-y-5">
+              <RewardsToggle on={rewards} onChange={setRewards} disabled={running} />
+            <div>
+          <Label>Signature scheme</Label>
+          {quantum ? (
+            <div className="flex items-start gap-3 border border-line bg-bg px-3 py-3">
+              <Lock size={14} className="mt-0.5 shrink-0 text-muted" />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[13px] font-medium text-fg">WOTS + Merkle</span>
+                  <span className="font-mono text-[10.5px] text-dim">hash-based · SHA-256 only</span>
+                </div>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+                  Locked for quantum launches: the coin is signed by the same hash-based family that guards your vault. No lattices,
+                  no curves, one assumption.
+                </p>
+              </div>
+            </div>
+          ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {SCHEME_IDS.map((id) => {
+              const s = SCHEMES[id];
+              const on = scheme === id;
+              const isBound = id !== "wots" && schemeKeys.some((k) => k.scheme === id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  disabled={running}
+                  onClick={() => setScheme(id)}
+                  className={cn(
+                    "cursor-pointer border px-3 py-2.5 text-left transition-colors",
+                    on ? "border-up/70 bg-up/[0.06]" : "border-line bg-bg hover:border-line-strong",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-medium text-fg">{s.name}</span>
+                    <span className="font-mono text-[10.5px] text-dim">{s.standard}</span>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[11px]">
+                    <span className="text-muted">
+                      {s.aka} · {s.family}
+                    </span>
+                    <span className="text-dim">{s.sigBytes.toLocaleString()} B</span>
+                  </div>
+                  {id === "wots" ? (
+                    <div className="mt-1 font-mono text-[10.5px] text-dim">burns one leaf per launch</div>
+                  ) : (
+                    <div className={cn("mt-1 font-mono text-[10.5px]", isBound ? "text-up" : "text-dim")}>
+                      {isBound ? "key certified by your root" : "first use certifies the key (one leaf)"}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          )}
+        </div>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 border-t border-line pt-5">
+          {steps.some((st) => st !== "idle") && (
+          <ol className="mb-5 space-y-2">
             {STEPS.map((label, i) => (
               <li key={label} className="flex items-center gap-2.5 text-[12.5px]">
                 <StepIcon state={steps[i]} />
@@ -560,8 +570,9 @@ function LaunchForm() {
               </li>
             ))}
           </ol>
-          {error && <p className="mt-4 text-[12.5px] text-down">{error}</p>}
-          <GatedButton className="mt-5 w-full" disabled={!valid || uploading} busy={running} onClick={() => void launch()}>
+          )}
+          {error && <p className="mb-4 text-[12.5px] text-down">{error}</p>}
+          <GatedButton className="w-full" disabled={!valid || uploading} busy={running} onClick={() => void launch()}>
             {running
               ? "Launching…"
               : quantum
@@ -673,22 +684,37 @@ function WarArmor({ unlocked, missing, forging, onForge }: { unlocked: boolean; 
 
 type Mode = "standard" | "quantum" | "encrypted" | "war";
 
+const MODES: { value: Mode; label: string; sub: string }[] = [
+  { value: "standard", label: "Standard", sub: "Dev buy goes to your wallet" },
+  { value: "quantum", label: "Quantum", sub: "Dev buy goes to your quantum vault" },
+];
+
 function ModeToggle({ mode, onChange, disabled }: { mode: Mode; onChange: (m: Mode) => void; disabled?: boolean }) {
   return (
     <div>
       <Label>Launch mode</Label>
-      <BigToggle
-        label="Launch mode"
-        value={mode}
-        onChange={onChange}
-        disabled={disabled}
-        options={[
-          { value: "standard", label: "Standard", sub: "Dev buy to wallet" },
-          { value: "quantum", label: "Quantum", sub: "Dev buy to vault" },
-          { value: "encrypted", label: "Encrypted", sub: "Sealed 60s" },
-          { value: "war", label: "War", sub: "4 algorithms" },
-        ]}
-      />
+      <div role="radiogroup" aria-label="Launch mode" className="grid grid-cols-2 gap-2">
+        {MODES.map((m) => {
+          const on = mode === m.value;
+          return (
+            <button
+              key={m.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={disabled}
+              onClick={() => onChange(m.value)}
+              className={cn(
+                "cursor-pointer border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                on ? "border-up/70 bg-up/[0.06]" : "border-line bg-bg hover:border-line-strong",
+              )}
+            >
+              <div className="text-[13px] font-medium text-fg">{m.label}</div>
+              <div className="mt-0.5 font-mono text-[10.5px] text-dim">{m.sub}</div>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
