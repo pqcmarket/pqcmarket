@@ -21,6 +21,7 @@ import { SCHEMES, bindingDigest, isSchemeId, schemeVerify, type SchemeAttestatio
 import { verify, type PqSignature } from "@/lib/pq/xmss";
 import { vaultAddress } from "@/lib/vault/vault";
 import { quoteSolTo, swapInstructions, type SwapQuote } from "@/lib/server/jupiter";
+import { BASKETS } from "@/lib/baskets";
 import { checkPair, isSolQuote, resolvePumpPair, type QuoteToken } from "@/lib/server/quotes";
 import { lookupTableFor, lookupTablesEnabled, pairStaticKeys } from "@/lib/server/lookup";
 import { isGatewayUrl, pinMetadata } from "@/lib/server/pinata";
@@ -89,6 +90,11 @@ export async function POST(request: Request) {
   // Quantum holder rewards: half the coin's creator fees go to holders who keep it in a pqc-vault.
   const rewards = body.rewards === true;
   const quoteMint = typeof body.quoteMint === "string" && !isSolQuote(body.quoteMint) ? body.quoteMint : null;
+  // Basket launches pair with SOL and only record the basket; fees go to the treasury
+  // like every coin. Payouts in the basket's tokens are a TODO (see lib/baskets.ts).
+  const basket = typeof body.basket === "string" ? (BASKETS[body.basket] ?? null) : null;
+  if (body.basket != null && !basket) return bad("Unknown basket");
+  if (basket && quoteMint) return bad("Basket coins trade against SOL");
   let pair: QuoteToken | null = null;
   let swapQuote: SwapQuote | null = null;
   if (quoteMint) {
@@ -377,7 +383,8 @@ export async function POST(request: Request) {
     leaf_index: leafIndex,
     scheme,
     message_hash: messageHash,
-    attestation: war ? { ...stored, war: true, armor } : stored,
+    // TODO(basket rewards): the basket id rides along in the attestation; nothing pays out yet.
+    attestation: { ...(war ? { ...stored, war: true, armor } : (stored as object)), ...(basket ? { basket: basket.id } : {}) },
     dev_buy_sol: devBuySol,
     dev_vault: devVault?.toBase58() ?? null,
     quote_mint: pair?.mint ?? null,

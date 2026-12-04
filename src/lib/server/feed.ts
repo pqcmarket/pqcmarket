@@ -13,7 +13,7 @@ export const FEED_CHANNEL = "pqc-launches-feed";
 export const FEED_EVENT = "launch";
 
 const FEED_COLUMNS =
-  "mint, name, symbol, description, image_url, creator, pq_address, leaf_index, scheme, message_hash, dev_buy_sol, dev_vault, quote_mint, quote_symbol, quote_image, reward_mode, reward_share_bps, sealed_commitment:sealed->>commitment, war:attestation->>war, created_at, launched_at, twitter, website, status";
+  "mint, name, symbol, description, image_url, creator, pq_address, leaf_index, scheme, message_hash, dev_buy_sol, dev_vault, quote_mint, quote_symbol, quote_image, reward_mode, reward_share_bps, sealed_commitment:sealed->>commitment, war:attestation->>war, basket:attestation->>basket, created_at, launched_at, twitter, website, status";
 
 /** Best effort: a missed announcement only means the coin shows up on the next list refresh. */
 export async function announceLaunch(mint: string) {

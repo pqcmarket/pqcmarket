@@ -23,6 +23,8 @@ export type LaunchItem = {
   sealed_commitment?: string | null;
   /** War mode: armored by four post-quantum algorithms ("true" from the attestation). */
   war?: string | boolean | null;
+  /** Basket launches: the basket id from the attestation (see lib/baskets.ts). */
+  basket?: string | null;
   created_at: string;
   launched_at: string | null;
   twitter: string | null;

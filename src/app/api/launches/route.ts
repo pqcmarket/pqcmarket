@@ -4,7 +4,7 @@ import { rankMints, type RankSort } from "@/lib/server/ranking";
 import { db } from "@/lib/server/supabase";
 
 const COLUMNS =
-  "mint, name, symbol, description, image_url, creator, pq_address, leaf_index, scheme, message_hash, dev_buy_sol, dev_vault, quote_mint, quote_symbol, quote_image, reward_mode, reward_share_bps, sealed_commitment:sealed->>commitment, war:attestation->>war, created_at, launched_at, twitter, telegram, website, pqc_identities(passphrase_hardened, anchor_tx)";
+  "mint, name, symbol, description, image_url, creator, pq_address, leaf_index, scheme, message_hash, dev_buy_sol, dev_vault, quote_mint, quote_symbol, quote_image, reward_mode, reward_share_bps, sealed_commitment:sealed->>commitment, war:attestation->>war, basket:attestation->>basket, created_at, launched_at, twitter, telegram, website, pqc_identities(passphrase_hardened, anchor_tx)";
 
 const PAGE = 48;
 const SORTS = new Set<RankSort>(["mcap", "volume", "holders"]);

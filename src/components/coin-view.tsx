@@ -1,5 +1,6 @@
 "use client";
 
+import { basketOf } from "@/lib/baskets";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -192,6 +193,9 @@ export function CoinView({ mint, quantumRoute = false }: { mint: string; quantum
                   </span>
                 )}
                 {launch.reward_mode === "holders" && <Pill tone="up">holder rewards</Pill>}
+                {basketOf((launch.attestation as { basket?: string } | null)?.basket) && (
+                  <Pill>{basketOf((launch.attestation as { basket?: string }).basket)!.name}</Pill>
+                )}
                 <Pill tone="up">{schemeTag}</Pill>
                 {identity.passphrase_hardened && <Pill>hardened</Pill>}
                 {identity.anchor_tx && <Pill>anchored root</Pill>}

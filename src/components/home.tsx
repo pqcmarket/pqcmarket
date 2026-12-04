@@ -205,6 +205,7 @@ function CoinsSection() {
           reward_share_bps: row.reward_share_bps ?? null,
           sealed_commitment: row.sealed_commitment ?? null,
           war: row.war ?? null,
+          basket: row.basket ?? null,
           created_at: row.created_at ?? new Date().toISOString(),
           launched_at: row.launched_at ?? new Date().toISOString(),
           twitter: row.twitter ?? null,

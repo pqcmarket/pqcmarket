@@ -5,11 +5,12 @@ import type { LaunchItem, MarketItem } from "@/lib/types";
 import { ago, cn, coinPath, num, pct, usd, thumb } from "@/lib/format";
 import { SCHEMES, type SchemeId } from "@/lib/pq/scheme-info";
 import { Lock } from "lucide-react";
+import { basketOf } from "@/lib/baskets";
 import { DigestGrid } from "./digest-grid";
 import { Skeleton } from "./ui";
 
 type CardLaunch = Pick<LaunchItem, "mint" | "name" | "symbol" | "image_url" | "leaf_index"> &
-  Partial<Pick<LaunchItem, "launched_at" | "message_hash" | "scheme" | "dev_vault" | "quote_symbol" | "quote_image" | "reward_mode" | "reward_share_bps" | "sealed_commitment" | "war">> & { digest?: Uint8Array };
+  Partial<Pick<LaunchItem, "launched_at" | "message_hash" | "scheme" | "dev_vault" | "quote_symbol" | "quote_image" | "reward_mode" | "reward_share_bps" | "sealed_commitment" | "war" | "basket">> & { digest?: Uint8Array };
 
 export function CoinCard({
   launch,
@@ -31,11 +32,12 @@ export function CoinCard({
   const quantum = Boolean(launch.dev_vault);
   // War coins are quantum coins wearing four-algorithm armor.
   const war = launch.war === true || launch.war === "true";
+  const basket = basketOf(launch.basket);
 
   const body = (
     <>
       {quantum && <QuantumFrame />}
-      {(quantum || war || launch.sealed_commitment || launch.reward_mode === "holders") && (
+      {(quantum || war || launch.sealed_commitment || launch.reward_mode === "holders" || basket) && (
         <div className="absolute -top-2 right-5 z-10 flex gap-1">
           {quantum && (
             <span
@@ -71,6 +73,15 @@ export function CoinCard({
               REWARDS
             </span>
           )}
+          {basket && (
+            <span
+              className="px-1.5 font-mono text-[9.5px] font-semibold leading-4 tracking-[0.14em] text-bg"
+              style={{ background: "#e3b341" }}
+              title={`${basket.name}: ${basket.tokens.map((t) => `${t.weightBps / 100}% ${t.label}`).join(", ")}`}
+            >
+              {basket.ticker} BASKET
+            </span>
+          )}
         </div>
       )}
       {fresh && (
@@ -100,6 +111,11 @@ export function CoinCard({
             {launch.reward_mode === "holders" && (
               <span className="text-up" title="Holder rewards: a share of this coin's creator fees goes to holders who keep it in a quantum vault">
                 {Math.round((launch.reward_share_bps ?? 5000) / 100)}% fees to holders ·{" "}
+              </span>
+            )}
+            {basket && (
+              <span style={{ color: "#e3b341" }} title={basket.tokens.map((t) => `${t.weightBps / 100}% ${t.label}`).join(" · ")}>
+                {basket.name} ·{" "}
               </span>
             )}
             {schemeLabel(launch.scheme, launch.leaf_index)}

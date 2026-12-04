@@ -29,6 +29,7 @@ import { GatedButton } from "./unlock";
 import { Panel, Pill } from "./ui";
 import { SealedCountdown } from "./sealed";
 import { PLATES, WAR_SCHEMES } from "@/lib/war";
+import { BASKETS, type Basket } from "@/lib/baskets";
 import { CYPH_MINT, ENCRYPTED_PAIRS, ZEC_MINT, seal as sealLaunch } from "@/lib/sealed";
 
 type VaultTarget = { index: number; address: string; pkHash: string };
@@ -80,6 +81,9 @@ function LaunchForm() {
   const [forging, setForging] = useState(false);
   const [sealing, setSealing] = useState<{ commitment: string; revealAt: number } | null>(null);
   const [rewards, setRewards] = useState(false);
+  const [basketId, setBasketId] = useState<string | null>(null);
+  const basket = basketId ? BASKETS[basketId] : null;
+  const basketIcons = useBasketIcons(BASKETS.quantum.id);
   const [advanced, setAdvanced] = useState(false);
   const [vault, setVault] = useState<VaultTarget | null>(null);
   const [vaultError, setVaultError] = useState<string | null>(null);
@@ -282,6 +286,7 @@ function LaunchForm() {
           ...(quantum && vault ? { vault: vault.address, vaultHash: vault.pkHash } : {}),
           ...(tokenPair ? { quoteMint: pair.mint } : {}),
           ...(rewards ? { rewards: true } : {}),
+          ...(basketId ? { basket: basketId } : {}),
           ...(reveal ? { sealed: reveal } : {}),
           ...(armor ? { war: true, armor } : {}),
         }),
@@ -435,15 +440,61 @@ function LaunchForm() {
               <span className="truncate">
                 ${symbol || "TICKER"} / <span className="text-fg">{pair.symbol}</span>
               </span>
+              {basket && (
+                <>
+                  <span className="text-dim">+</span>
+                  <IconStack basket={basket} icons={basketIcons} size={16} />
+                </>
+              )}
             </span>
           </div>
+          {!encrypted && (
+            <div role="radiogroup" aria-label="Pair type" className="mb-3 grid grid-cols-2 gap-2">
+              {[
+                { on: !basket, label: "Token", sub: "SOL, stocks, majors or memes", icons: null, pick: () => setBasketId(null) },
+                {
+                  on: Boolean(basket),
+                  label: "Quantum basket",
+                  sub: "Pairs with SOL · 8 quantum tokens",
+                  icons: <IconStack basket={BASKETS.quantum} icons={basketIcons} size={18} />,
+                  pick: () => {
+                    setBasketId("quantum");
+                    setPair(SOL_PAIR);
+                  },
+                },
+              ].map((o) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={o.on}
+                  disabled={running}
+                  onClick={o.pick}
+                  className={cn(
+                    "cursor-pointer border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                    o.on ? "border-up/70 bg-up/[0.06]" : "border-line bg-bg hover:border-line-strong",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-medium text-fg">{o.label}</span>
+                    {o.icons}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10.5px] text-dim">{o.sub}</div>
+                </button>
+              ))}
+            </div>
+          )}
           {encrypted ? (
             <EncryptedPairPicker value={pair} onChange={setPair} disabled={running} mints={ENCRYPTED_PAIRS} />
+          ) : basket ? (
+            <BasketPanel basket={basket} icons={basketIcons} />
           ) : (
             <PairPicker value={pair} onChange={setPair} disabled={running} />
           )}
           <p className="mt-2 text-[11.5px] text-dim">
-            {encrypted
+            {basket
+              ? `Your coin trades against SOL on pump.fun and carries the ${basket.name} tag. Each token weighs ${basket.tokens[0].weightBps / 100}%.`
+              : encrypted
               ? `Encrypted coins trade against $CYPH (Cypherpunk Technologies), SOL or $ZEC (Zcash). You pay in SOL; it's swapped for you.`
               : tokenPair
               ? `Your coin trades against ${pair.symbol} on pump.fun. You still pay in SOL: it's swapped for you.`
@@ -497,7 +548,11 @@ function LaunchForm() {
           </button>
           {advanced && (
             <div className="mt-4 space-y-5">
-              <RewardsToggle on={rewards} onChange={setRewards} disabled={running} />
+              <RewardsToggle
+                on={rewards}
+                onChange={setRewards}
+                disabled={running}
+              />
             <div>
           <Label>Signature scheme</Label>
           {quantum ? (
@@ -603,6 +658,7 @@ function LaunchForm() {
               quote_symbol: tokenPair ? pair.symbol : null,
               quote_image: tokenPair ? pair.image : null,
               reward_mode: rewards ? "holders" : null,
+              basket: basketId,
               sealed_commitment: encrypted ? "sealed" : null,
               war: war ? "true" : null,
               reward_share_bps: rewards ? 5000 : null,
@@ -636,6 +692,87 @@ function LaunchForm() {
   );
 }
 
+
+/** Basket logos, served through our image proxy (keyed by mint). */
+function useBasketIcons(id: string) {
+  const [icons, setIcons] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/baskets")
+      .then((r) => r.json())
+      .then((j: { baskets?: Basket[] }) => {
+        const b = j.baskets?.find((x) => x.id === id);
+        if (!cancelled && b) setIcons(Object.fromEntries(b.tokens.map((t) => [t.mint, t.icon])));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+  return icons;
+}
+
+/** Every token in the basket as overlapping logos. */
+function IconStack({ basket, icons, size }: { basket: Basket; icons: Record<string, string | null>; size: number }) {
+  return (
+    <span className="flex shrink-0 items-center" title={basket.tokens.map((t) => t.label).join(" · ")}>
+      {basket.tokens.map((t, i) => (
+        <span key={t.mint} className="rounded-full ring-2 ring-bg" style={{ marginLeft: i ? -size * 0.35 : 0, zIndex: basket.tokens.length - i }}>
+          <BasketIcon src={icons[t.mint]} label={t.label} size={size} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The basket's composition. */
+function BasketPanel({ basket, icons }: { basket: Basket; icons: Record<string, string | null> }) {
+  return (
+    <div className="border border-line bg-bg">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <span className="flex items-center gap-2.5">
+          <IconStack basket={basket} icons={icons} size={20} />
+          <span className="text-[13px] font-medium text-fg">{basket.name}</span>
+        </span>
+        <span className="font-mono text-[11px] text-dim">
+          {basket.tokens.length} tokens · {basket.tokens[0].weightBps / 100}% each
+        </span>
+      </div>
+      <ul>
+        {basket.tokens.map((t) => (
+          <li key={t.mint} className="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0">
+            <BasketIcon src={icons[t.mint]} label={t.label} size={28} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-fg">{t.label}</span>
+                <span className="font-mono text-[10.5px] text-dim">{t.symbol}</span>
+              </div>
+              <div className="truncate text-[11.5px] text-muted">{t.note}</div>
+            </div>
+            <span className="shrink-0 font-mono text-[12px]" style={{ color: "#e3b341" }}>
+              {t.weightBps / 100}%
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function BasketIcon({ src, label, size }: { src: string | null | undefined; label: string; size: number }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <span
+        className="flex shrink-0 items-center justify-center rounded-full bg-surface-3 font-mono text-muted"
+        style={{ width: size, height: size, fontSize: Math.max(8, size * 0.4) }}
+      >
+        {label[0]}
+      </span>
+    );
+  }
+  return <img src={src} alt="" onError={() => setFailed(true)} className="block shrink-0 rounded-full bg-fg" style={{ width: size, height: size }} />;
+}
 
 /** War mode: the four plates, and what's still needed to wear them. */
 function WarArmor({ unlocked, missing, forging, onForge }: { unlocked: boolean; missing: readonly string[]; forging: boolean; onForge: () => void }) {
