@@ -4,12 +4,20 @@ import { ASSOCIATED_TOKEN_PROGRAM_ID, ERRORS, PROGRAM_ID, TOKEN_2022_PROGRAM_ID,
 import { cached } from "./cache";
 import { confirmSignature, connection } from "./solana";
 
-/** Everything a vault deposit, spend, sweep or cleanup touches. Anything else is refused. */
-const VAULT_PROGRAMS = new Set(
-  [PROGRAM_ID, SystemProgram.programId, ComputeBudgetProgram.programId, ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].map((k) =>
+/**
+ * Phantom's Lighthouse: the wallet appends its own assertion instructions to
+ * transactions that have room (e.g. the short last signature chunk). They only
+ * check account state and fail the transaction if it changed; they move nothing.
+ */
+const LIGHTHOUSE_PROGRAM = "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95";
+
+/** Everything a vault deposit, spend, sweep or cleanup touches, plus wallet guards. Anything else is refused. */
+const VAULT_PROGRAMS = new Set([
+  ...[PROGRAM_ID, SystemProgram.programId, ComputeBudgetProgram.programId, ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].map((k) =>
     k.toBase58(),
   ),
-);
+  LIGHTHOUSE_PROGRAM,
+]);
 
 export function rentFloors() {
   return cached("vault:rent", 60 * 60_000, async () => {
